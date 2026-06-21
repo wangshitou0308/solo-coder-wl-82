@@ -5,6 +5,12 @@ import {
   ClipboardCheck,
   Map,
   Flame,
+  Users,
+  ListTodo,
+  FolderOpen,
+  ClipboardList,
+  AlertTriangle,
+  BookOpen,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -14,8 +20,14 @@ const menuItems = [
   { path: '/', label: '数据看板', icon: LayoutDashboard },
   { path: '/equipment', label: '消防器材', icon: ShieldAlert },
   { path: '/inspection', label: '检查任务', icon: ClipboardCheck },
-  { path: '/escape', label: '逃生路线', icon: Map },
   { path: '/gas', label: '燃气安全', icon: Flame },
+  { path: '/escape', label: '逃生路线', icon: Map },
+  { path: '/family', label: '家庭成员', icon: Users },
+  { path: '/todo', label: '待办中心', icon: ListTodo },
+  { path: '/archive', label: '安全档案', icon: FolderOpen },
+  { path: '/workorder', label: '处置工单', icon: ClipboardList },
+  { path: '/hazard', label: '危险源', icon: AlertTriangle },
+  { path: '/resources', label: '安全资料', icon: BookOpen },
 ];
 
 export default function Sidebar() {

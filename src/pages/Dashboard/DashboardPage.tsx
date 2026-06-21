@@ -9,6 +9,9 @@ import {
   Users,
   Clock,
   ClipboardCheck,
+  Plus,
+  Flame,
+  Zap,
 } from 'lucide-react';
 import {
   PieChart,
@@ -21,6 +24,8 @@ import {
 import { useEquipmentStore } from '@/store/equipmentStore';
 import { useEscapeStore } from '@/store/escapeStore';
 import { useInspectionStore } from '@/store/inspectionStore';
+import { useFamilyMemberStore } from '@/store/familyMemberStore';
+import { useGasStore } from '@/store/gasStore';
 import { formatDate, addDays, daysFromNow, getToday } from '@/utils/dateUtils';
 import { calculateCoverage, calculateSafetyScore } from '@/utils/statsUtils';
 import StatCard from '@/components/StatCard';
@@ -103,6 +108,8 @@ export default function DashboardPage() {
   const { equipments } = useEquipmentStore();
   const { drillRecords } = useEscapeStore();
   const { inspectionRecords } = useInspectionStore();
+  const { members } = useFamilyMemberStore();
+  const { gasValves } = useGasStore();
 
   const stats = useMemo(() => {
     const total = equipments.length;
@@ -151,6 +158,27 @@ export default function DashboardPage() {
       .slice(0, 3);
   }, [drillRecords]);
 
+  const gasPendingCount = useMemo(() => {
+    return gasValves.filter((v) => v.status === 'pending' || v.status === 'repair').length;
+  }, [gasValves]);
+
+  const drillUpcomingCount = useMemo(() => {
+    const today = getToday();
+    return drillRecords.filter((d) => d.drillDate >= today).length;
+  }, [drillRecords]);
+
+  const ageGroupLabel: Record<string, string> = {
+    child: '儿童',
+    adult: '成人',
+    elderly: '老人',
+  };
+
+  const ageGroupBadgeClass: Record<string, string> = {
+    child: 'bg-orange-100 text-orange-700',
+    adult: 'bg-safety-100 text-safety-700',
+    elderly: 'bg-fire-100 text-fire-700',
+  };
+
   const pieData = useMemo(() => {
     return [
       { name: '正常', value: stats.normal },
@@ -189,7 +217,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 md:gap-5">
         <div className="animate-fade-in-up" style={{ animationDelay: '80ms' }}>
           <StatCard
             title="器材总数"
@@ -223,6 +251,145 @@ export default function DashboardPage() {
             icon={<Target className="w-7 h-7" />}
           />
         </div>
+        <div className="animate-fade-in-up" style={{ animationDelay: '400ms' }}>
+          <StatCard
+            title="燃气待处理"
+            value={gasPendingCount}
+            color="red"
+            icon={<Flame className="w-7 h-7" />}
+          />
+        </div>
+        <div className="animate-fade-in-up" style={{ animationDelay: '480ms' }}>
+          <StatCard
+            title="待演练"
+            value={drillUpcomingCount}
+            color="blue"
+            icon={<Zap className="w-7 h-7" />}
+          />
+        </div>
+      </div>
+
+      {gasPendingCount > 0 && (
+        <div
+          className="card-base p-5 md:p-6 animate-fade-in-up border-l-4 border-fire-500"
+          style={{ animationDelay: '520ms' }}
+        >
+          <div className="flex items-center gap-3 mb-3">
+            <Flame className="w-6 h-6 text-fire-500" />
+            <h3 className="text-lg font-bold text-fire-700">燃气安全提醒</h3>
+          </div>
+          <p className="text-sm text-fire-600 mb-3">
+            当前有 {gasPendingCount} 个燃气阀门处于待检或维修状态，请尽快处理！
+          </p>
+          <button
+            className="btn-danger"
+            onClick={() => navigate('/gas')}
+          >
+            前往处理
+          </button>
+        </div>
+      )}
+
+      <div
+        className="card-base p-5 md:p-6 animate-fade-in-up"
+        style={{ animationDelay: '560ms' }}
+      >
+        <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+          <Zap className="w-5 h-5 text-safety-500" />
+          快速操作
+        </h3>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div
+            className="card-base p-4 cursor-pointer hover:ring-2 hover:ring-fire-300 group"
+            onClick={() => navigate('/equipment')}
+          >
+            <div className="w-10 h-10 rounded-lg bg-fire-100 flex items-center justify-center mb-3 group-hover:bg-fire-200 transition-colors">
+              <Plus className="w-5 h-5 text-fire-600" />
+            </div>
+            <h4 className="font-medium text-slate-800 text-sm mb-1">新增器材</h4>
+            <p className="text-xs text-slate-500">添加消防安全器材</p>
+            <button className="btn-fire mt-3 w-full text-xs">前往添加</button>
+          </div>
+          <div
+            className="card-base p-4 cursor-pointer hover:ring-2 hover:ring-safety-300 group"
+            onClick={() => navigate('/inspection')}
+          >
+            <div className="w-10 h-10 rounded-lg bg-safety-100 flex items-center justify-center mb-3 group-hover:bg-safety-200 transition-colors">
+              <ClipboardCheck className="w-5 h-5 text-safety-600" />
+            </div>
+            <h4 className="font-medium text-slate-800 text-sm mb-1">完成检查</h4>
+            <p className="text-xs text-slate-500">记录器材检查结果</p>
+            <button className="btn-safety mt-3 w-full text-xs">前往检查</button>
+          </div>
+          <div
+            className="card-base p-4 cursor-pointer hover:ring-2 hover:ring-orange-300 group"
+            onClick={() => navigate('/gas')}
+          >
+            <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center mb-3 group-hover:bg-orange-200 transition-colors">
+              <Flame className="w-5 h-5 text-orange-600" />
+            </div>
+            <h4 className="font-medium text-slate-800 text-sm mb-1">记录燃气检测</h4>
+            <p className="text-xs text-slate-500">提交燃气检测报告</p>
+            <button className="btn-danger mt-3 w-full text-xs">前往记录</button>
+          </div>
+          <div
+            className="card-base p-4 cursor-pointer hover:ring-2 hover:ring-safety-300 group"
+            onClick={() => navigate('/escape')}
+          >
+            <div className="w-10 h-10 rounded-lg bg-safety-100 flex items-center justify-center mb-3 group-hover:bg-safety-200 transition-colors">
+              <Users className="w-5 h-5 text-safety-600" />
+            </div>
+            <h4 className="font-medium text-slate-800 text-sm mb-1">发起演练</h4>
+            <p className="text-xs text-slate-500">组织消防逃生演练</p>
+            <button className="btn-safety mt-3 w-full text-xs">前往演练</button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className="card-base p-5 md:p-6 animate-fade-in-up"
+        style={{ animationDelay: '600ms' }}
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <Users className="w-5 h-5 text-safety-500" />
+            家庭成员概况
+          </h3>
+          <span className="text-sm text-slate-500">共 {members.length} 人</span>
+        </div>
+        {members.length === 0 ? (
+          <div className="py-8 text-center text-slate-400">
+            <Users className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+            <p>暂无家庭成员</p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {members.map((member) => (
+              <div
+                key={member.id}
+                className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100 hover:border-safety-200 hover:bg-safety-50/30 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="font-medium text-sm text-slate-800">{member.name}</span>
+                  <span
+                    className={cn(
+                      'badge-base',
+                      ageGroupBadgeClass[member.ageGroup] || 'bg-slate-100 text-slate-700'
+                    )}
+                  >
+                    {ageGroupLabel[member.ageGroup] || member.ageGroup}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-500">{member.relation}</span>
+                  {member.isMobilityLimited && (
+                    <span className="badge-base bg-fire-100 text-fire-700">行动不便</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">

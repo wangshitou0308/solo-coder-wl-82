@@ -102,6 +102,9 @@ export const mockInspectionRecords: InspectionRecord[] = [
     checkDate: '2026-05-20',
     result: 'pass',
     notes: '外观完好，压力值在绿色区域，喷管无堵塞',
+    responsibleId: '',
+    responsibleName: '',
+    checkItems: [],
     createdAt: '2026-05-20T09:30:00Z'
   },
   {
@@ -110,6 +113,9 @@ export const mockInspectionRecords: InspectionRecord[] = [
     checkDate: '2026-05-10',
     result: 'maintenance',
     notes: '测试按钮响应正常，但低电量指示灯闪烁',
+    responsibleId: '',
+    responsibleName: '',
+    checkItems: [],
     createdAt: '2026-05-10T10:15:00Z'
   },
   {
@@ -118,6 +124,9 @@ export const mockInspectionRecords: InspectionRecord[] = [
     checkDate: '2026-04-20',
     result: 'pass',
     notes: '月度例行检查，一切正常',
+    responsibleId: '',
+    responsibleName: '',
+    checkItems: [],
     createdAt: '2026-04-20T14:00:00Z'
   },
   {
@@ -126,6 +135,9 @@ export const mockInspectionRecords: InspectionRecord[] = [
     checkDate: '2026-05-01',
     result: 'pass',
     notes: '展开检查，无断裂磨损迹象',
+    responsibleId: '',
+    responsibleName: '',
+    checkItems: [],
     createdAt: '2026-05-01T16:30:00Z'
   },
   {
@@ -134,6 +146,9 @@ export const mockInspectionRecords: InspectionRecord[] = [
     checkDate: '2026-04-15',
     result: 'replaced',
     notes: '设备已过期，已申请采购新设备',
+    responsibleId: '',
+    responsibleName: '',
+    checkItems: [],
     createdAt: '2026-04-15T11:45:00Z'
   },
   {
@@ -142,6 +157,9 @@ export const mockInspectionRecords: InspectionRecord[] = [
     checkDate: '2026-03-20',
     result: 'pass',
     notes: '外包装完整，密封良好',
+    responsibleId: '',
+    responsibleName: '',
+    checkItems: [],
     createdAt: '2026-03-20T08:20:00Z'
   }
 ];
@@ -155,7 +173,11 @@ export const mockEscapeRooms: EscapeRoom[] = [
     posX: 50,
     posY: 50,
     width: 180,
-    height: 140
+    height: 140,
+    mainRoute: '',
+    backupRoute: '',
+    nightRoute: '',
+    elderlyChildRoute: ''
   },
   {
     id: 'room-002',
@@ -165,7 +187,11 @@ export const mockEscapeRooms: EscapeRoom[] = [
     posX: 280,
     posY: 50,
     width: 220,
-    height: 180
+    height: 180,
+    mainRoute: '',
+    backupRoute: '',
+    nightRoute: '',
+    elderlyChildRoute: ''
   },
   {
     id: 'room-003',
@@ -175,7 +201,11 @@ export const mockEscapeRooms: EscapeRoom[] = [
     posX: 50,
     posY: 230,
     width: 180,
-    height: 120
+    height: 120,
+    mainRoute: '',
+    backupRoute: '',
+    nightRoute: '',
+    elderlyChildRoute: ''
   },
   {
     id: 'room-004',
@@ -185,7 +215,11 @@ export const mockEscapeRooms: EscapeRoom[] = [
     posX: 280,
     posY: 280,
     width: 160,
-    height: 120
+    height: 120,
+    mainRoute: '',
+    backupRoute: '',
+    nightRoute: '',
+    elderlyChildRoute: ''
   }
 ];
 
@@ -195,28 +229,32 @@ export const mockEscapePoints: EscapePoint[] = [
     type: 'exit',
     label: '住宅正门',
     posX: 500,
-    posY: 150
+    posY: 150,
+    floor: 1
   },
   {
     id: 'point-002',
     type: 'exit',
     label: '客厅阳台',
     posX: 400,
-    posY: 30
+    posY: 30,
+    floor: 1
   },
   {
     id: 'point-003',
     type: 'assembly',
     label: '小区广场集合点',
     posX: 550,
-    posY: 380
+    posY: 380,
+    floor: 1
   },
   {
     id: 'point-004',
     type: 'hazard',
     label: '厨房燃气管道',
     posX: 140,
-    posY: 290
+    posY: 290,
+    floor: 1
   }
 ];
 
@@ -224,25 +262,67 @@ export const mockDrillRecords: DrillRecord[] = [
   {
     id: 'drill-001',
     drillDate: '2026-05-15',
+    plannedDate: '2026-05-15',
     participants: '爸爸、妈妈、小明',
+    participantIds: [],
     durationMin: 2.5,
     evaluation: 'good',
+    objective: '',
+    status: 'completed',
+    responsibleId: '',
+    responsibleName: '',
+    review: {
+      timeScore: 0,
+      attendanceScore: 0,
+      routeScore: 0,
+      gasClosedScore: 0,
+      kitCarriedScore: 0,
+      totalScore: 0
+    },
     notes: '整体配合良好，小明对逃生路线熟悉度需要加强'
   },
   {
     id: 'drill-002',
     drillDate: '2026-03-20',
+    plannedDate: '2026-03-20',
     participants: '全家四口人',
+    participantIds: [],
     durationMin: 3.2,
     evaluation: 'fair',
+    objective: '',
+    status: 'completed',
+    responsibleId: '',
+    responsibleName: '',
+    review: {
+      timeScore: 0,
+      attendanceScore: 0,
+      routeScore: 0,
+      gasClosedScore: 0,
+      kitCarriedScore: 0,
+      totalScore: 0
+    },
     notes: '厨房门通道有杂物堆放，已清理'
   },
   {
     id: 'drill-003',
     drillDate: '2026-01-10',
+    plannedDate: '2026-01-10',
     participants: '爸爸、妈妈、小明、奶奶',
+    participantIds: [],
     durationMin: 1.8,
     evaluation: 'excellent',
+    objective: '',
+    status: 'completed',
+    responsibleId: '',
+    responsibleName: '',
+    review: {
+      timeScore: 0,
+      attendanceScore: 0,
+      routeScore: 0,
+      gasClosedScore: 0,
+      kitCarriedScore: 0,
+      totalScore: 0
+    },
     notes: '所有成员均按预定路线顺利逃生'
   }
 ];

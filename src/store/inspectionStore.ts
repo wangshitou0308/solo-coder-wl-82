@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { InspectionRecord } from '../types';
+import type { InspectionRecord, InspectionCheckItem } from '../types';
 import { mockInspectionRecords } from '../data/mockData';
 
 interface InspectionState {

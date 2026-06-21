@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { EscapeRoom, EscapePoint, DrillRecord } from '../types';
+import type { EscapeRoom, EscapePoint, DrillRecord, DrillReview } from '../types';
 import { mockEscapeRooms, mockEscapePoints, mockDrillRecords } from '../data/mockData';
 
 interface EscapeState {

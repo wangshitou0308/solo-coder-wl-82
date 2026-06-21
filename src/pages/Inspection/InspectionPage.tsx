@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   ShieldCheck,
   Wrench,
@@ -19,7 +19,8 @@ import StatusBadge from '@/components/StatusBadge';
 import StatCard from '@/components/StatCard';
 import { useEquipmentStore } from '@/store/equipmentStore';
 import { useInspectionStore } from '@/store/inspectionStore';
-import type { Equipment, CheckResult } from '@/types';
+import { useFamilyMemberStore } from '@/store/familyMemberStore';
+import type { Equipment, CheckResult, InspectionCheckItem } from '@/types';
 import {
   formatDate,
   addDays,
@@ -30,6 +31,15 @@ import { calculateCoverage } from '@/utils/statsUtils';
 import { cn } from '@/lib/utils';
 
 type TabKey = 'todo' | 'completed' | 'overdue';
+
+const EQUIPMENT_CHECK_ITEMS: Record<string, string[]> = {
+  fire_extinguisher: ['压力表指示正常', '安全销完好', '喷管无堵塞', '瓶体无锈蚀', '铅封完好'],
+  smoke_alarm: ['指示灯正常闪烁', '测试按钮响应', '电池电量充足', '安装位置正确', '无灰尘遮挡'],
+  gas_alarm: ['指示灯正常', '测试按钮响应', '传感器有效', '安装位置正确', '无油污覆盖'],
+  escape_rope: ['绳体无磨损断裂', '挂钩牢固', '长度足够', '存放位置便于取用', '包装完好'],
+  fire_blanket: ['包装完好', '无破损', '存放位置正确', '材质无老化', '尺寸符合要求'],
+  other: ['外观检查', '功能测试']
+};
 
 interface TodoItem {
   equipment: Equipment;
@@ -45,11 +55,15 @@ export default function InspectionPage() {
   const [checkDate, setCheckDate] = useState(getToday());
   const [checkResult, setCheckResult] = useState<CheckResult>('pass');
   const [notes, setNotes] = useState('');
+  const [responsibleId, setResponsibleId] = useState('');
+  const [responsibleName, setResponsibleName] = useState('');
+  const [checkItems, setCheckItems] = useState<InspectionCheckItem[]>([]);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detailRecord, setDetailRecord] = useState<any>(null);
 
   const { equipments, updateEquipment } = useEquipmentStore();
   const { inspectionRecords, addRecord, deleteRecord } = useInspectionStore();
+  const { members } = useFamilyMemberStore();
 
   const todoList = useMemo<TodoItem[]>(() => {
     const today = getToday();
@@ -146,8 +160,19 @@ export default function InspectionPage() {
     setCheckDate(getToday());
     setCheckResult('pass');
     setNotes('');
+    setResponsibleId('');
+    setResponsibleName('');
+    const items = EQUIPMENT_CHECK_ITEMS[equipment.type] || EQUIPMENT_CHECK_ITEMS.other;
+    setCheckItems(items.map((name) => ({ name, passed: false, remark: '' })));
     setModalOpen(true);
   };
+
+  useEffect(() => {
+    if (selectedEquipment) {
+      const items = EQUIPMENT_CHECK_ITEMS[selectedEquipment.type] || EQUIPMENT_CHECK_ITEMS.other;
+      setCheckItems(items.map((name) => ({ name, passed: false, remark: '' })));
+    }
+  }, [selectedEquipment]);
 
   const handleSubmitCheck = () => {
     if (!selectedEquipment) return;
@@ -156,7 +181,10 @@ export default function InspectionPage() {
       equipmentId: selectedEquipment.id,
       checkDate,
       result: checkResult,
-      notes
+      notes,
+      responsibleId,
+      responsibleName,
+      checkItems
     });
 
     updateEquipment(selectedEquipment.id, {
@@ -387,6 +415,13 @@ export default function InspectionPage() {
                   <span>{record.equipment?.location}</span>
                 </div>
 
+                {record.responsibleName && (
+                  <div className="flex items-center gap-2 text-sm text-slate-500 mb-2">
+                    <ClipboardCheck className="w-3.5 h-3.5 text-slate-400" />
+                    <span>负责人：{record.responsibleName}</span>
+                  </div>
+                )}
+
                 {record.notes && (
                   <p className="text-sm text-slate-600 bg-slate-50 rounded-lg px-3 py-2 mb-3">
                     {record.notes}
@@ -597,6 +632,27 @@ export default function InspectionPage() {
             </div>
 
             <div>
+              <label className="label-base">负责人</label>
+              <select
+                value={responsibleId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setResponsibleId(id);
+                  const member = members.find((m) => m.id === id);
+                  setResponsibleName(member ? member.name : '');
+                }}
+                className="input-base"
+              >
+                <option value="">请选择负责人</option>
+                {members.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}（{member.relation}）
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label className="label-base">检查日期</label>
               <input
                 type="date"
@@ -642,6 +698,57 @@ export default function InspectionPage() {
               </div>
             </div>
 
+            {checkItems.length > 0 && (
+              <div>
+                <label className="label-base">检查项目</label>
+                <div className="space-y-2">
+                  {checkItems.map((item, index) => (
+                    <div
+                      key={item.name}
+                      className={cn(
+                        'flex items-start gap-3 p-3 rounded-xl border-2 transition-all',
+                        item.passed
+                          ? 'bg-green-50 border-green-200'
+                          : 'bg-slate-50 border-slate-200'
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={item.passed}
+                        onChange={(e) => {
+                          const newItems = [...checkItems];
+                          newItems[index] = { ...newItems[index], passed: e.target.checked };
+                          setCheckItems(newItems);
+                        }}
+                        className="mt-0.5 w-4 h-4 rounded border-slate-300 text-green-600 focus:ring-green-500"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <span
+                          className={cn(
+                            'text-sm font-medium',
+                            item.passed ? 'text-green-700' : 'text-slate-700'
+                          )}
+                        >
+                          {item.name}
+                        </span>
+                        <input
+                          type="text"
+                          value={item.remark}
+                          onChange={(e) => {
+                            const newItems = [...checkItems];
+                            newItems[index] = { ...newItems[index], remark: e.target.value };
+                            setCheckItems(newItems);
+                          }}
+                          placeholder="备注（可选）"
+                          className="input-base mt-1 text-xs"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="label-base">备注</label>
               <textarea
@@ -681,10 +788,16 @@ export default function InspectionPage() {
                 <MapPin className="w-4 h-4 text-slate-400" />
                 <span>{detailRecord.equipment?.location}</span>
               </div>
-              <div className="flex items-center gap-2 text-sm text-slate-500">
+              <div className="flex items-center gap-2 text-sm text-slate-500 mb-1">
                 <CalendarDays className="w-4 h-4 text-slate-400" />
                 <span>检查日期：{detailRecord.checkDate}</span>
               </div>
+              {detailRecord.responsibleName && (
+                <div className="flex items-center gap-2 text-sm text-slate-500">
+                  <ClipboardCheck className="w-4 h-4 text-slate-400" />
+                  <span>负责人：{detailRecord.responsibleName}</span>
+                </div>
+              )}
             </div>
 
             <div>
@@ -693,6 +806,46 @@ export default function InspectionPage() {
                 {detailRecord.notes || '暂无备注'}
               </div>
             </div>
+
+            {detailRecord.checkItems && detailRecord.checkItems.length > 0 && (
+              <div>
+                <label className="label-base">检查项目</label>
+                <div className="space-y-2">
+                  {detailRecord.checkItems.map((item: InspectionCheckItem, index: number) => (
+                    <div
+                      key={index}
+                      className={cn(
+                        'flex items-start gap-3 p-3 rounded-xl border-2',
+                        item.passed
+                          ? 'bg-green-50 border-green-200'
+                          : 'bg-red-50 border-red-200'
+                      )}
+                    >
+                      <div className="mt-0.5">
+                        {item.passed ? (
+                          <CheckCircle2 className="w-4 h-4 text-green-600" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4 text-red-600" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span
+                          className={cn(
+                            'text-sm font-medium',
+                            item.passed ? 'text-green-700' : 'text-red-700'
+                          )}
+                        >
+                          {item.name}
+                        </span>
+                        {item.remark && (
+                          <p className="text-xs text-slate-500 mt-0.5">{item.remark}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="text-xs text-slate-400">
               记录创建时间：

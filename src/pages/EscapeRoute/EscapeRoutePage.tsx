@@ -13,13 +13,16 @@ import {
   Edit3,
   Pencil,
   ChevronRight,
+  Building2,
+  Star,
 } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import Drawer from '@/components/Drawer';
 import Modal from '@/components/Modal';
 import { useEscapeStore } from '@/store/escapeStore';
+import { useFamilyMemberStore } from '@/store/familyMemberStore';
 import { formatDate } from '@/utils/dateUtils';
-import type { EscapeRoom, EscapePoint, DrillRecord } from '@/types';
+import type { EscapeRoom, EscapePoint, DrillRecord, DrillReview } from '@/types';
 import { cn } from '@/lib/utils';
 
 const CANVAS_WIDTH = 600;
@@ -29,6 +32,7 @@ const GRID_SIZE = 50;
 type TabType = 'plan' | 'drill';
 type PointType = 'exit' | 'assembly' | 'hazard';
 type EvaluationType = 'excellent' | 'good' | 'fair' | 'poor';
+type DrillStatus = 'planned' | 'in_progress' | 'completed';
 
 interface DragState {
   type: 'room' | 'point' | null;
@@ -46,11 +50,18 @@ const evaluationMap: Record<EvaluationType, { text: string; className: string }>
   poor: { text: '较差', className: 'bg-red-100 text-red-700' },
 };
 
+const drillStatusMap: Record<DrillStatus, { text: string; className: string }> = {
+  planned: { text: '已计划', className: 'bg-slate-100 text-slate-600' },
+  in_progress: { text: '进行中', className: 'bg-blue-100 text-blue-700' },
+  completed: { text: '已完成', className: 'bg-emerald-100 text-emerald-700' },
+};
+
 const monthNames = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
 
 export default function EscapeRoutePage() {
   const [activeTab, setActiveTab] = useState<TabType>('plan');
   const [editMode, setEditMode] = useState(false);
+  const [selectedFloor, setSelectedFloor] = useState(1);
 
   const escapeRooms = useEscapeStore((s) => s.escapeRooms);
   const escapePoints = useEscapeStore((s) => s.escapePoints);
@@ -64,6 +75,32 @@ export default function EscapeRoutePage() {
   const updateDrillRecord = useEscapeStore((s) => s.updateDrillRecord);
   const deleteDrillRecord = useEscapeStore((s) => s.deleteDrillRecord);
 
+  const familyMembers = useFamilyMemberStore((s) => s.members);
+
+  const filteredRooms = useMemo(
+    () => escapeRooms.filter((r) => r.floor === selectedFloor),
+    [escapeRooms, selectedFloor]
+  );
+  const filteredPoints = useMemo(
+    () => escapePoints.filter((p) => p.floor === selectedFloor),
+    [escapePoints, selectedFloor]
+  );
+
+  const floorStats = useMemo(() => {
+    const rooms = filteredRooms.length;
+    const exits = filteredPoints.filter((p) => p.type === 'exit').length;
+    const hazards = filteredPoints.filter((p) => p.type === 'hazard').length;
+    return { rooms, exits, hazards };
+  }, [filteredRooms, filteredPoints]);
+
+  const allFloors = useMemo(() => {
+    const floorSet = new Set<number>();
+    escapeRooms.forEach((r) => floorSet.add(r.floor));
+    escapePoints.forEach((p) => floorSet.add(p.floor));
+    const floors = Array.from(floorSet).sort((a, b) => a - b);
+    return floors.length > 0 ? floors : [1, 2, 3];
+  }, [escapeRooms, escapePoints]);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<EscapeRoom | null>(null);
   const [roomForm, setRoomForm] = useState({
@@ -74,6 +111,10 @@ export default function EscapeRoutePage() {
     posY: 100,
     width: 150,
     height: 120,
+    mainRoute: '',
+    backupRoute: '',
+    nightRoute: '',
+    elderlyChildRoute: '',
   });
   const [escapeSteps, setEscapeSteps] = useState<Record<string, string>>({});
   const [roomSavedMsg, setRoomSavedMsg] = useState<Record<string, boolean>>({});
@@ -82,10 +123,22 @@ export default function EscapeRoutePage() {
   const [editingDrill, setEditingDrill] = useState<DrillRecord | null>(null);
   const [drillForm, setDrillForm] = useState({
     drillDate: formatDate(new Date().toISOString(), 'yyyy-MM-dd'),
+    plannedDate: formatDate(new Date().toISOString(), 'yyyy-MM-dd'),
     participants: '',
     durationMin: 2,
     evaluation: 'good' as EvaluationType,
+    objective: '',
+    status: 'planned' as DrillStatus,
+    responsibleId: '',
     notes: '',
+    review: {
+      timeScore: 0,
+      attendanceScore: 0,
+      routeScore: 0,
+      gasClosedScore: 0,
+      kitCarriedScore: 0,
+      totalScore: 0,
+    } as DrillReview,
   });
 
   const svgRef = useRef<SVGSVGElement>(null);
@@ -112,17 +165,25 @@ export default function EscapeRoutePage() {
         posY: room.posY,
         width: room.width,
         height: room.height,
+        mainRoute: room.mainRoute || '',
+        backupRoute: room.backupRoute || '',
+        nightRoute: room.nightRoute || '',
+        elderlyChildRoute: room.elderlyChildRoute || '',
       });
     } else {
       setEditingRoom(null);
       setRoomForm({
         name: '',
-        floor: 1,
+        floor: selectedFloor,
         description: '',
         posX: 100,
         posY: 100,
         width: 150,
         height: 120,
+        mainRoute: '',
+        backupRoute: '',
+        nightRoute: '',
+        elderlyChildRoute: '',
       });
     }
     setDrawerOpen(true);
@@ -130,26 +191,23 @@ export default function EscapeRoutePage() {
 
   const handleSaveRoom = () => {
     if (!roomForm.name.trim()) return;
+    const roomData = {
+      name: roomForm.name,
+      floor: roomForm.floor,
+      description: roomForm.description,
+      posX: roomForm.posX,
+      posY: roomForm.posY,
+      width: roomForm.width,
+      height: roomForm.height,
+      mainRoute: roomForm.mainRoute,
+      backupRoute: roomForm.backupRoute,
+      nightRoute: roomForm.nightRoute,
+      elderlyChildRoute: roomForm.elderlyChildRoute,
+    };
     if (editingRoom) {
-      updateRoom(editingRoom.id, {
-        name: roomForm.name,
-        floor: roomForm.floor,
-        description: roomForm.description,
-        posX: roomForm.posX,
-        posY: roomForm.posY,
-        width: roomForm.width,
-        height: roomForm.height,
-      });
+      updateRoom(editingRoom.id, roomData);
     } else {
-      addRoom({
-        name: roomForm.name,
-        floor: roomForm.floor,
-        description: roomForm.description,
-        posX: roomForm.posX,
-        posY: roomForm.posY,
-        width: roomForm.width,
-        height: roomForm.height,
-      });
+      addRoom(roomData);
     }
     setDrawerOpen(false);
   };
@@ -165,6 +223,7 @@ export default function EscapeRoutePage() {
       label: labelMap[type],
       posX: 280 + Math.random() * 40,
       posY: 220 + Math.random() * 40,
+      floor: selectedFloor,
     });
   };
 
@@ -228,12 +287,12 @@ export default function EscapeRoutePage() {
   }
 
   const escapePaths = useMemo(() => {
-    const exits = escapePoints.filter((p) => p.type === 'exit');
+    const exits = filteredPoints.filter((p) => p.type === 'exit');
     if (exits.length === 0) return [];
 
     const paths: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
 
-    escapeRooms.forEach((room) => {
+    filteredRooms.forEach((room) => {
       const roomCenter = {
         x: room.posX + room.width / 2,
         y: room.posY + room.height / 2,
@@ -253,37 +312,88 @@ export default function EscapeRoutePage() {
     });
 
     return paths;
-  }, [escapeRooms, escapePoints]);
+  }, [filteredRooms, filteredPoints]);
 
   const openDrillModal = (drill?: DrillRecord) => {
     if (drill) {
       setEditingDrill(drill);
       setDrillForm({
         drillDate: drill.drillDate,
+        plannedDate: drill.plannedDate || '',
         participants: drill.participants,
         durationMin: drill.durationMin,
         evaluation: drill.evaluation,
+        objective: drill.objective || '',
+        status: drill.status || 'planned',
+        responsibleId: drill.responsibleId || '',
         notes: drill.notes,
+        review: drill.review || {
+          timeScore: 0,
+          attendanceScore: 0,
+          routeScore: 0,
+          gasClosedScore: 0,
+          kitCarriedScore: 0,
+          totalScore: 0,
+        },
       });
     } else {
       setEditingDrill(null);
       setDrillForm({
         drillDate: formatDate(new Date().toISOString(), 'yyyy-MM-dd'),
+        plannedDate: formatDate(new Date().toISOString(), 'yyyy-MM-dd'),
         participants: '',
         durationMin: 2,
         evaluation: 'good',
+        objective: '',
+        status: 'planned',
+        responsibleId: '',
         notes: '',
+        review: {
+          timeScore: 0,
+          attendanceScore: 0,
+          routeScore: 0,
+          gasClosedScore: 0,
+          kitCarriedScore: 0,
+          totalScore: 0,
+        },
       });
     }
     setModalOpen(true);
   };
 
+  const handleReviewChange = (field: keyof DrillReview, value: number) => {
+    const clamped = Math.max(1, Math.min(20, value));
+    const newReview = { ...drillForm.review, [field]: clamped };
+    newReview.totalScore =
+      newReview.timeScore +
+      newReview.attendanceScore +
+      newReview.routeScore +
+      newReview.gasClosedScore +
+      newReview.kitCarriedScore;
+    setDrillForm({ ...drillForm, review: newReview });
+  };
+
   const handleSaveDrill = () => {
     if (!drillForm.drillDate) return;
+    const responsibleMember = familyMembers.find((m) => m.id === drillForm.responsibleId);
+    const recordData = {
+      drillDate: drillForm.drillDate,
+      plannedDate: drillForm.plannedDate,
+      participants: drillForm.participants,
+      participantIds: [] as string[],
+      durationMin: drillForm.durationMin,
+      evaluation: drillForm.evaluation,
+      objective: drillForm.objective,
+      status: drillForm.status,
+      responsibleId: drillForm.responsibleId,
+      responsibleName: responsibleMember?.name || '',
+      review: drillForm.review,
+      notes: drillForm.notes,
+    };
     if (editingDrill) {
-      updateDrillRecord(editingDrill.id, { ...drillForm });
+      updateDrillRecord(editingDrill.id, recordData);
     } else {
-      addDrillRecord({ ...drillForm });
+      addDrillRecord(recordData);
     }
   };
 
@@ -328,6 +438,18 @@ export default function EscapeRoutePage() {
       </div>
     );
   };
+
+  const renderRouteField = (label: string, field: 'mainRoute' | 'backupRoute' | 'nightRoute' | 'elderlyChildRoute', placeholder: string) => (
+    <div>
+      <label className="label-base">{label}</label>
+      <textarea
+        className="input-base resize-none min-h-[70px]"
+        placeholder={placeholder}
+        value={roomForm[field]}
+        onChange={(e) => setRoomForm({ ...roomForm, [field]: e.target.value })}
+      />
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -422,6 +544,43 @@ export default function EscapeRoutePage() {
             </div>
           </div>
 
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-slate-500" />
+            <span className="text-sm font-medium text-slate-600">楼层选择：</span>
+            {allFloors.map((f) => (
+              <button
+                key={f}
+                onClick={() => setSelectedFloor(f)}
+                className={cn(
+                  'px-4 py-1.5 rounded-lg text-sm font-medium transition-all',
+                  selectedFloor === f
+                    ? 'bg-safety-600 text-white shadow-sm'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                )}
+              >
+                {f}F
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-6 text-sm">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 rounded-lg">
+              <div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+              <span className="text-slate-600">房间</span>
+              <span className="font-semibold text-blue-700">{floorStats.rooms}</span>
+            </div>
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-lg">
+              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+              <span className="text-slate-600">出口</span>
+              <span className="font-semibold text-emerald-700">{floorStats.exits}</span>
+            </div>
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-red-50 rounded-lg">
+              <div className="w-2.5 h-2.5 rounded-full bg-red-500" />
+              <span className="text-slate-600">危险源</span>
+              <span className="font-semibold text-red-700">{floorStats.hazards}</span>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 xl:grid-cols-[auto_1fr] gap-6">
             <div className="card-base p-5 w-fit">
               <svg
@@ -463,8 +622,6 @@ export default function EscapeRoutePage() {
                 <rect width={CANVAS_WIDTH} height={CANVAS_HEIGHT} fill="url(#grid)" />
 
                 {escapePaths.map((path, i) => {
-                  const midX = (path.from.x + path.to.x) / 2;
-                  const midY = (path.from.y + path.to.y) / 2 - 5;
                   return (
                     <line
                       key={i}
@@ -483,7 +640,7 @@ export default function EscapeRoutePage() {
                   );
                 })}
 
-                {escapeRooms.map((room) => (
+                {filteredRooms.map((room) => (
                   <g
                     key={room.id}
                     style={{
@@ -526,7 +683,7 @@ export default function EscapeRoutePage() {
                   </g>
                 ))}
 
-                {escapePoints.map((point) => {
+                {filteredPoints.map((point) => {
                   if (point.type === 'exit') {
                     return (
                       <g
@@ -699,7 +856,7 @@ export default function EscapeRoutePage() {
                 房间逃生说明
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {escapeRooms.map((room) => (
+                {filteredRooms.map((room) => (
                   <div key={room.id} className="card-base p-4">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
@@ -736,6 +893,34 @@ export default function EscapeRoutePage() {
                       className="input-base resize-none min-h-[80px] text-sm"
                       placeholder="输入该房间的逃生步骤说明..."
                     />
+                    {(room.mainRoute || room.backupRoute || room.nightRoute || room.elderlyChildRoute) && (
+                      <div className="mt-3 space-y-2">
+                        {room.mainRoute && (
+                          <div className="flex gap-2 text-sm">
+                            <span className="shrink-0 font-medium text-safety-700 bg-safety-50 px-2 py-0.5 rounded">主路线</span>
+                            <span className="text-slate-600">{room.mainRoute}</span>
+                          </div>
+                        )}
+                        {room.backupRoute && (
+                          <div className="flex gap-2 text-sm">
+                            <span className="shrink-0 font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded">备用路线</span>
+                            <span className="text-slate-600">{room.backupRoute}</span>
+                          </div>
+                        )}
+                        {room.nightRoute && (
+                          <div className="flex gap-2 text-sm">
+                            <span className="shrink-0 font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded">夜间路线</span>
+                            <span className="text-slate-600">{room.nightRoute}</span>
+                          </div>
+                        )}
+                        {room.elderlyChildRoute && (
+                          <div className="flex gap-2 text-sm">
+                            <span className="shrink-0 font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded">老人儿童</span>
+                            <span className="text-slate-600">{room.elderlyChildRoute}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="mt-2 flex items-center justify-between">
                       {roomSavedMsg[room.id] ? (
                         <span className="text-xs text-green-600 font-medium">
@@ -786,6 +971,7 @@ export default function EscapeRoutePage() {
                 const month = monthNames[dateObj.getMonth()];
                 const year = dateObj.getFullYear();
                 const evalConfig = evaluationMap[drill.evaluation];
+                const statusConfig = drillStatusMap[drill.status || 'planned'];
 
                 return (
                   <div
@@ -821,6 +1007,20 @@ export default function EscapeRoutePage() {
                           >
                             {evalConfig.text}
                           </span>
+                          <span
+                            className={cn(
+                              'badge-base text-xs font-semibold',
+                              statusConfig.className
+                            )}
+                          >
+                            {statusConfig.text}
+                          </span>
+                          {drill.review && drill.review.totalScore > 0 && (
+                            <span className="flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                              <Star className="w-3.5 h-3.5" />
+                              {drill.review.totalScore}/100
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -900,6 +1100,17 @@ export default function EscapeRoutePage() {
           <div className="p-4 bg-slate-50 rounded-xl space-y-4">
             <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
               <Map className="w-4 h-4 text-slate-400" />
+              逃生路线配置
+            </div>
+            {renderRouteField('主路线', 'mainRoute', '主要逃生路线，如：出门左转至正门')}
+            {renderRouteField('备用路线', 'backupRoute', '备用逃生路线，如：阳台使用逃生绳')}
+            {renderRouteField('夜间路线', 'nightRoute', '夜间逃生路线，如：沿走廊夜灯指示前进')}
+            {renderRouteField('老人儿童撤离说明', 'elderlyChildRoute', '老人和儿童的特殊撤离方式，如：需搀扶老人从正门撤离')}
+          </div>
+
+          <div className="p-4 bg-slate-50 rounded-xl space-y-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <Map className="w-4 h-4 text-slate-400" />
               位置和尺寸
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -967,6 +1178,16 @@ export default function EscapeRoutePage() {
       >
         <div className="space-y-4">
           <div>
+            <label className="label-base">计划日期</label>
+            <input
+              type="date"
+              className="input-base"
+              value={drillForm.plannedDate}
+              onChange={(e) => setDrillForm({ ...drillForm, plannedDate: e.target.value })}
+            />
+          </div>
+
+          <div>
             <label className="label-base">演练日期</label>
             <input
               type="date"
@@ -974,6 +1195,49 @@ export default function EscapeRoutePage() {
               value={drillForm.drillDate}
               onChange={(e) => setDrillForm({ ...drillForm, drillDate: e.target.value })}
             />
+          </div>
+
+          <div>
+            <label className="label-base">演练目标</label>
+            <textarea
+              className="input-base resize-none min-h-[70px]"
+              placeholder="本次演练的目标，如：熟悉夜间逃生路线"
+              value={drillForm.objective}
+              onChange={(e) => setDrillForm({ ...drillForm, objective: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="label-base">状态</label>
+            <select
+              className="input-base"
+              value={drillForm.status}
+              onChange={(e) =>
+                setDrillForm({ ...drillForm, status: e.target.value as DrillStatus })
+              }
+            >
+              <option value="planned">已计划</option>
+              <option value="in_progress">进行中</option>
+              <option value="completed">已完成</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="label-base">负责人</label>
+            <select
+              className="input-base"
+              value={drillForm.responsibleId}
+              onChange={(e) =>
+                setDrillForm({ ...drillForm, responsibleId: e.target.value })
+              }
+            >
+              <option value="">请选择负责人</option>
+              {familyMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}（{m.relation}）
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -1034,6 +1298,88 @@ export default function EscapeRoutePage() {
               onChange={(e) => setDrillForm({ ...drillForm, notes: e.target.value })}
             />
           </div>
+
+          {drillForm.status === 'completed' && (
+            <div className="p-4 bg-amber-50 rounded-xl space-y-4 border border-amber-200">
+              <div className="flex items-center gap-2 text-sm font-medium text-amber-800">
+                <Star className="w-4 h-4" />
+                演练评分（每项1-20分，满分100分）
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-slate-600 mb-1 block">用时评分</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    className="input-base bg-white"
+                    value={drillForm.review.timeScore || ''}
+                    onChange={(e) =>
+                      handleReviewChange('timeScore', parseInt(e.target.value) || 0)
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-600 mb-1 block">成员到齐评分</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    className="input-base bg-white"
+                    value={drillForm.review.attendanceScore || ''}
+                    onChange={(e) =>
+                      handleReviewChange('attendanceScore', parseInt(e.target.value) || 0)
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-600 mb-1 block">路线正确评分</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    className="input-base bg-white"
+                    value={drillForm.review.routeScore || ''}
+                    onChange={(e) =>
+                      handleReviewChange('routeScore', parseInt(e.target.value) || 0)
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-600 mb-1 block">关闭燃气评分</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    className="input-base bg-white"
+                    value={drillForm.review.gasClosedScore || ''}
+                    onChange={(e) =>
+                      handleReviewChange('gasClosedScore', parseInt(e.target.value) || 0)
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-600 mb-1 block">携带应急包评分</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    className="input-base bg-white"
+                    value={drillForm.review.kitCarriedScore || ''}
+                    onChange={(e) =>
+                      handleReviewChange('kitCarriedScore', parseInt(e.target.value) || 0)
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-600 mb-1 block">总分</label>
+                  <div className="input-base bg-amber-100 text-amber-800 font-bold text-center text-lg">
+                    {drillForm.review.totalScore}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </Modal>
     </div>

@@ -8,6 +8,12 @@ const breadcrumbMap: Record<string, string> = {
   '/inspection': '检查任务',
   '/escape': '逃生路线',
   '/gas': '燃气安全',
+  '/family': '家庭成员',
+  '/todo': '待办中心',
+  '/archive': '安全档案',
+  '/workorder': '处置工单',
+  '/hazard': '危险源',
+  '/resources': '安全资料',
 };
 
 export default function AppLayout() {

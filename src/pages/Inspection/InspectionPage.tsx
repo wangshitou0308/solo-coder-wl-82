@@ -48,7 +48,7 @@ export default function InspectionPage() {
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detailRecord, setDetailRecord] = useState<any>(null);
 
-  const { equipments } = useEquipmentStore();
+  const { equipments, updateEquipment } = useEquipmentStore();
   const { inspectionRecords, addRecord, deleteRecord } = useInspectionStore();
 
   const todoList = useMemo<TodoItem[]>(() => {
@@ -157,6 +157,10 @@ export default function InspectionPage() {
       checkDate,
       result: checkResult,
       notes
+    });
+
+    updateEquipment(selectedEquipment.id, {
+      lastCheckDate: checkDate
     });
 
     setModalOpen(false);

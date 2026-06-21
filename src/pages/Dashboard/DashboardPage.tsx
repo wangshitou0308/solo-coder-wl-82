@@ -407,7 +407,7 @@ export default function DashboardPage() {
               最近演练
             </h3>
             <span className="text-sm text-slate-500">
-              共 {inspectionRecords.length} 次检查
+              共 {drillRecords.length} 次演练
             </span>
           </div>
 

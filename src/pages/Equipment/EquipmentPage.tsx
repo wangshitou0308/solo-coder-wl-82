@@ -16,7 +16,13 @@ import {
   Shield,
   Package,
   ChevronDown,
-  AlertTriangle
+  AlertTriangle,
+  Eye,
+  Info,
+  FileText,
+  CheckCircle2,
+  Wrench,
+  RefreshCw
 } from 'lucide-react';
 import type { Equipment, EquipmentType, EquipmentStatus } from '@/types';
 import { useEquipmentStore } from '@/store/equipmentStore';
@@ -120,6 +126,9 @@ export default function EquipmentPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [viewingEquipment, setViewingEquipment] = useState<Equipment | null>(null);
+
   const filteredEquipments = useMemo(() => {
     return equipments
       .map((eq) => ({
@@ -221,6 +230,18 @@ export default function EquipmentPage() {
     deleteEquipment(deletingId);
     setDeletingId(null);
   };
+
+  const handleOpenDetail = (equipment: Equipment) => {
+    setViewingEquipment(equipment);
+    setDetailModalOpen(true);
+  };
+
+  const equipmentRecords = useMemo(() => {
+    if (!viewingEquipment) return [];
+    return inspectionRecords
+      .filter((r) => r.equipmentId === viewingEquipment.id)
+      .sort((a, b) => new Date(b.checkDate).getTime() - new Date(a.checkDate).getTime());
+  }, [viewingEquipment, inspectionRecords]);
 
   const getExpireTextClass = (expireDate: string): string => {
     const days = daysFromNow(expireDate);
@@ -333,8 +354,9 @@ export default function EquipmentPage() {
               return (
                 <div
                   key={equipment.id}
-                  className="card-base relative overflow-hidden animate-fade-in-up"
+                  className="card-base relative overflow-hidden animate-fade-in-up cursor-pointer hover:shadow-card-hover transition-all"
                   style={{ animationDelay: `${Math.min(index * 50, 300)}ms` }}
+                  onClick={() => handleOpenDetail(equipment)}
                 >
                   <div className={cn('absolute left-0 top-0 bottom-0 w-1', BarColor)} />
 
@@ -381,30 +403,50 @@ export default function EquipmentPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-1.5 mt-4">
+                    <div className="flex items-center justify-between mt-4">
                       <button
                         type="button"
-                        className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-                        title="编辑"
-                        onClick={() => handleOpenEditDrawer(equipment)}
+                        className="inline-flex items-center gap-1.5 text-sm text-safety-600 hover:text-safety-700 font-medium"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenDetail(equipment);
+                        }}
                       >
-                        <Pencil className="w-4 h-4" />
+                        <Eye className="w-4 h-4" />
+                        查看详情
                       </button>
-                      <button
-                        type="button"
-                        className="p-2 rounded-lg text-fire-500 hover:bg-fire-50 hover:text-fire-700 transition-colors"
-                        title="删除"
-                        onClick={() => handleOpenDeleteModal(equipment.id)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        className="p-2 rounded-lg text-safety-600 hover:bg-safety-50 transition-colors"
-                        title="快速检查"
-                      >
-                        <ClipboardCheck className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                          title="编辑"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenEditDrawer(equipment);
+                          }}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          className="p-2 rounded-lg text-fire-500 hover:bg-fire-50 hover:text-fire-700 transition-colors"
+                          title="删除"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenDeleteModal(equipment.id);
+                          }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          className="p-2 rounded-lg text-safety-600 hover:bg-safety-50 transition-colors"
+                          title="快速检查"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <ClipboardCheck className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -557,6 +599,159 @@ export default function EquipmentPage() {
             <p className="mt-1">相关检查记录也会一并删除。</p>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        title="器材详情"
+        confirmText="编辑"
+        cancelText="关闭"
+        onConfirm={() => {
+          if (viewingEquipment) {
+            setDetailModalOpen(false);
+            handleOpenEditDrawer(viewingEquipment);
+          }
+        }}
+      >
+        {viewingEquipment && (
+          <div className="space-y-5">
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="flex items-start gap-3">
+                <div className={cn(
+                  'w-14 h-14 rounded-xl flex items-center justify-center shrink-0',
+                  typeIconColors[viewingEquipment.type]
+                )}>
+                  {(() => {
+                    const Icon = typeIcons[viewingEquipment.type];
+                    return <Icon className="w-7 h-7" />;
+                  })()}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="text-xl font-bold text-slate-800">{viewingEquipment.name}</h3>
+                    <StatusBadge status={viewingEquipment.status} type="equipment" size="md" />
+                  </div>
+                  <p className="text-sm text-slate-500">
+                    {typeLabels[viewingEquipment.type]}
+                    {viewingEquipment.model && ` · ${viewingEquipment.model}`}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs text-slate-400">放置位置</p>
+                  <p className="text-sm text-slate-700 font-medium">{viewingEquipment.location}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <ShoppingBag className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs text-slate-400">购买日期</p>
+                  <p className="text-sm text-slate-700 font-medium">{formatDate(viewingEquipment.purchaseDate)}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <Hourglass className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs text-slate-400">有效期限</p>
+                  <p className={cn(
+                    'text-sm font-medium',
+                    getExpireTextClass(viewingEquipment.expireDate)
+                  )}>
+                    {formatDate(viewingEquipment.expireDate)}
+                    {(() => {
+                      const days = daysFromNow(viewingEquipment.expireDate);
+                      if (days < 0) return ` (已过期${-days}天)`;
+                      if (days <= 30) return ` (剩余${days}天)`;
+                      return '';
+                    })()}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <Repeat className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs text-slate-400">检查周期</p>
+                  <p className="text-sm text-slate-700 font-medium">每 {viewingEquipment.checkCycleDays} 天</p>
+                </div>
+              </div>
+            </div>
+
+            {viewingEquipment.notes && (
+              <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
+                <div className="flex items-center gap-1.5 mb-1.5">
+                  <Info className="w-4 h-4 text-slate-400" />
+                  <span className="text-xs font-medium text-slate-500">备注信息</span>
+                </div>
+                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  {viewingEquipment.notes}
+                </p>
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center gap-1.5 mb-3">
+                <FileText className="w-4 h-4 text-slate-400" />
+                <span className="text-sm font-semibold text-slate-700">
+                  历史检查记录
+                </span>
+                <span className="text-xs text-slate-400">
+                  共 {equipmentRecords.length} 条
+                </span>
+              </div>
+
+              {equipmentRecords.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-sm rounded-lg border border-dashed border-slate-200">
+                  暂无检查记录
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {equipmentRecords.map((record) => (
+                    <div
+                      key={record.id}
+                      className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100"
+                    >
+                      <div className={cn(
+                        'w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5',
+                        record.result === 'pass'
+                          ? 'bg-green-100 text-green-600'
+                          : record.result === 'maintenance'
+                          ? 'bg-yellow-100 text-yellow-600'
+                          : 'bg-safety-100 text-safety-600'
+                      )}>
+                        {record.result === 'pass' ? (
+                          <CheckCircle2 className="w-4 h-4" />
+                        ) : record.result === 'maintenance' ? (
+                          <Wrench className="w-4 h-4" />
+                        ) : (
+                          <RefreshCw className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <StatusBadge status={record.result} type="check" size="sm" />
+                          <span className="text-xs text-slate-400">
+                            {formatDate(record.checkDate)}
+                          </span>
+                        </div>
+                        {record.notes && (
+                          <p className="text-sm text-slate-600 leading-relaxed">
+                            {record.notes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
